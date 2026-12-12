@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>LinkUp</title>
+<meta name="description" content="Find the right next step." />
+<meta name="theme-color" content="#1f0d12" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="tokens.css?v=20261212a" />
+<link rel="stylesheet" href="linkup.css?v=20261212a" />
+</head>
+<body>
+
+<div class="bg"></div>
+
+<main class="page" id="page"></main>
+
+<script src="linkup.js?v=20261212a"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  const editing = params.get('preview') === '1';
+  if (params.get('embed') === '1') document.documentElement.dataset.embed = 'true';
+  const page = document.getElementById('page');
+  const hubDemo = !editing && params.get('mode') === 'hub';
+  const raceDemo = !editing && params.get('mode') === 'race';
+  const raceProfile = {
+    name: 'Apex Racing', handle: '@apexracing', tagline: 'Race days, results and the people behind the wheel.',
+    mode: 'hub', theme: 'midnight',
+    links: [
+      {label: 'Race calendar', note: 'Follow the season', url: 'https://www.fia.com/events'},
+      {label: 'Race highlights', note: 'Catch up on the action', url: 'https://www.youtube.com/@FIAOfficialVideo'},
+      {label: 'Motorsport news', note: 'Read the latest from the FIA', url: 'https://www.fia.com/'}
+    ]
+  };
+  const profile = raceDemo ? raceProfile : {
+    ...LinkUp.DEMO,
+    mode: hubDemo ? 'hub' : 'quiz',
+    links: [
+      { label: 'Find my programme', note: 'Take the quiz', url: location.origin + '/page.html?demo=1' },
+      { label: 'Instagram', note: 'Training updates', url: 'https://www.instagram.com/' },
+    ],
+  };
+  if (!editing) document.title = profile.name + ' · LinkUp demo';
+  LinkUp.render(profile, { demo: !editing });
+  page.classList.add('show');
+
+  if (editing) {
+    addEventListener('keydown', event => {
+      if (event.key === 'Escape') parent.postMessage({ type: 'linkup:close-preview' }, location.origin);
+    });
+    addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== parent || event.data?.type !== 'linkup:profile') return;
+      if (!event.data.profile || typeof event.data.profile !== 'object') return;
+      LinkUp.render(event.data.profile);
+    });
+    parent.postMessage({ type: 'linkup:ready' }, location.origin);
+  }
+</script>
+</body>
+</html>
