@@ -7,14 +7,14 @@
 <meta name="theme-color" content="#fbf7f0" />
 <meta name="robots" content="noindex" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="tokens.css?v=20261121b" />
-<link rel="stylesheet" href="editor.css?v=20261121b" />
+<link rel="stylesheet" href="tokens.css?v=20261212a" />
+<link rel="stylesheet" href="editor.css?v=20261212a" />
 </head>
 <body class="editor">
 
 <main class="panel" id="studioPanel">
   <div class="top">
-    <a class="home" href="index.html"><span class="logo-mark" aria-hidden="true"></span>LinkUp</a>
+    <a class="home" href="/"><span class="logo-mark" aria-hidden="true"></span>LinkUp</a>
     <button class="out" id="signout">Sign out</button>
   </div>
 
@@ -37,10 +37,15 @@
       <span class="hint err" id="saveErr" role="alert"></span>
       <button class="btn ghost sm" id="retrySave" type="button" hidden>Retry save</button>
     </div>
+    <div class="visibility-note">
+      <span id="visibilityMessage" role="status"></span>
+      <button class="btn ghost sm" id="recheck" type="button" hidden>Check again</button>
+    </div>
     <nav class="studio-nav" aria-label="Studio sections">
       <a href="#profile-settings">Profile</a>
       <a href="#page-design">Design</a>
       <a href="#page-content">Content</a>
+      <a href="#destinations">Links</a>
       <a href="#email-tools">Email</a>
       <a href="#insights">Taps</a>
       <a href="#account-settings">Account</a>
@@ -160,12 +165,19 @@
       <p class="hint quiz-check" id="quizCheck" hidden></p>
     </div>
 
-    <section class="destinations" aria-labelledby="destinations-heading">
+    <section class="destinations" id="destinations" aria-labelledby="destinations-heading">
       <h3 class="studio-subheading" id="destinations-heading">Destinations</h3>
       <p class="hint">Add a separate link for each Instagram profile, post or other destination.</p>
       <p class="hint" id="quizDestinations" hidden>Quiz visitors can find these under Browse all links.</p>
       <div id="links"></div>
-      <button class="btn ghost" id="addLink" type="button">+ Add link</button>
+      <div class="up">
+        <button class="btn ghost" id="addLink" type="button">+ Add link</button>
+        <button class="btn ghost" id="addInstagram" type="button">+ Instagram</button>
+      </div>
+      <div class="undo-link" id="undoLink" hidden>
+        <span id="removedLabel" role="status"></span>
+        <button class="btn ghost sm" id="undoRemove" type="button">Undo removal</button>
+      </div>
     </section>
 
     </section>
@@ -219,7 +231,7 @@
     </section>
 
     <section class="studio-section" id="account-settings" aria-labelledby="account-title">
-    <h2 id="account-title">Plan and account</h2>
+    <h2 id="account-title" tabindex="-1">Plan and account</h2>
     <div class="plan">
       <div class="plan-now">
         <span class="badge off" id="planBadge">No plan</span>
@@ -235,7 +247,7 @@
 
     </section>
 
-  <a class="invite" id="svcBanner" href="services.html" hidden>
+  <a class="invite" hidden href="/services.html" id="svcBanner">
     <span class="invite-kicker">Done for you</span>
     <strong>Want a sales page or full website?</strong>
     <span class="invite-line">We design, build and host it — you just add your content.</span>
@@ -251,8 +263,8 @@
 <button class="btn pink preview-toggle" id="previewToggle" type="button" aria-controls="previewPane" aria-expanded="false" hidden>Preview</button>
 
 <script src="config.js"></script>
-<script src="api.js?v=20261121b"></script>
-<script src="linkup.js?v=20261121b"></script>
+<script src="api.js?v=20261212a"></script>
+<script src="linkup.js?v=20261212a"></script>
 <script>
   const $ = id => document.getElementById(id);
   let row = null;
@@ -341,11 +353,17 @@
         if (publication !== undefined && persisted.published !== publication) {
           throw new Error('That publishing change was not accepted. Check your plan and try again.');
         }
+        const changedVisibility = row.published !== persisted.published || liveSlug !== persisted.slug;
         row.published = persisted.published;
         savedRevision = currentRevision;
         $('saved').textContent = revision === currentRevision ? 'Saved' : 'Unsaved changes';
         $('saved').classList.add('on');
-        drawPublication(persisted.slug);
+        liveSlug = persisted.slug;
+        if (changedVisibility || publication !== undefined) {
+          verifyPublication().then(() => {
+            if (publication && visibility === 'live') celebrate();
+          });
+        } else drawPublication();
       } catch (err) {
         $('saved').textContent = 'Unsaved changes';
         $('saved').classList.add('on');
@@ -398,20 +416,52 @@
         if (control !== veil) control.inert = !enabled;
       }
     }
-    drawPublication();
+    verifyPublication();
   }
 
-  function drawPublication(slug = liveSlug) {
-    liveSlug = slug;
+  // A saved flag alone cannot tell us whether the public RPC serves this page.
+  let visibility = 'unknown';
+  let checkId = 0;
+  async function verifyPublication() {
+    const id = ++checkId;
+    visibility = 'unknown';
+    drawPublication();
+    if (!row.published || !API.allows(plan, 'page')) return;
+    try {
+      const result = await API.publicProfile(liveSlug);
+      if (id !== checkId) return;
+      visibility = result?.slug === liveSlug && result.id === row.id ? 'live' : 'offline';
+    } catch {
+      if (id !== checkId) return;
+      visibility = 'error';
+    }
+    drawPublication();
+  }
+  $('recheck').onclick = verifyPublication;
+
+  function drawPublication() {
     const canPublish = API.allows(plan, 'page');
-    const live = Boolean(row.published && canPublish);
-    $('pageStatus').textContent = live ? 'Live' : row.published ? 'Offline' : 'Draft';
+    const live = Boolean(row.published) && canPublish && visibility === 'live';
+    const labels = { live: 'Live', unknown: 'Checking…', error: 'Unverified', offline: 'Offline' };
+    $('pageStatus').textContent = !row.published ? 'Draft' : !canPublish ? 'Offline' : labels[visibility];
+    const messages = {
+      live: 'Visitors can open ' + location.host + '/' + liveSlug + '. Saved edits appear here automatically.',
+      unknown: 'Checking the page as a visitor…',
+      offline: 'Your changes are saved, but visitors cannot open the page yet. Check your plan and try again.',
+      error: 'Your changes are saved. We could not verify the public page. Check your connection and try again.',
+    };
+    $('visibilityMessage').textContent = !canPublish
+      ? 'Only you can see your preview. Choose a plan to make your page public.'
+      : row.published ? messages[visibility] : 'Only you can see your draft. Publish to share your page.';
+    $('recheck').hidden = !row.published || !canPublish || visibility === 'unknown';
+    $('recheck').textContent = live ? 'Check live page' : 'Check again';
     $('pageStatus').classList.toggle('is-live', live);
-    $('publish').disabled = publishing || (!row.published && !canPublish);
+    $('publish').disabled = publishing;
     $('publish').textContent = row.published ? 'Unpublish' : (canPublish ? 'Publish' : 'Pick a plan to publish');
     $('viewLive').hidden = !live;
     $('viewLive').href = `${location.origin}/${liveSlug}`;
     $('copyLink').hidden = !live;
+    $('pageStatus').title = $('visibilityMessage').textContent;
   }
 
   let checkoutPending = false;
@@ -569,6 +619,22 @@
     });
   }
 
+  function updateDestination(i) {
+    const link = row.links[i];
+    const target = LinkUp.safeUrl(link.url);
+    const test = $('check-link-' + i);
+    const hint = $('link-hint-' + i);
+    const invalid = !!link.url && target === '#';
+    test.hidden = target === '#';
+    test.href = target;
+    hint.textContent = invalid ? 'Enter a website, email link, phone link or Instagram @handle.' :
+      link.label && !link.url ? 'Add an address to make this link clickable.' :
+      link.url && !String(link.label || '').trim() ? 'Add a label to show this link on your page.' : '';
+    hint.hidden = !hint.textContent;
+    $('destination-url-' + i).setAttribute('aria-invalid', String(invalid));
+  }
+
+  let removed = null;
   function drawLinks() {
     const wrap = $('links');
     wrap.innerHTML = '';
@@ -582,17 +648,44 @@
           <div class="field" style="margin:0"><label for="destination-emoji-${i}">Emoji</label>
             <input id="destination-emoji-${i}" data-l="emoji:${i}" value="${LinkUp.esc(l.emoji || '')}" maxlength="4" /></div>
         </div>
-        <div class="field"><label for="destination-url-${i}">URL</label><input id="destination-url-${i}" data-l="url:${i}" inputmode="url" autocapitalize="none" spellcheck="false" value="${LinkUp.esc(l.url || '')}" /></div>
+        <div class="field"><label for="destination-url-${i}">URL</label><input id="destination-url-${i}" data-l="url:${i}" aria-describedby="link-hint-${i}" placeholder="https://… or @instagram" inputmode="url" autocapitalize="none" spellcheck="false" value="${LinkUp.esc(l.url || '')}" /></div>
         <div class="field"><label for="destination-note-${i}">Note</label><input id="destination-note-${i}" data-l="note:${i}" value="${LinkUp.esc(l.note || '')}" /></div>
-        <button class="btn ghost sm" data-del-l="${i}" type="button">Remove</button>`;
+        <p id="link-hint-${i}" class="hint err" role="status" hidden></p>
+        <div class="destination-actions">
+          <a class="btn ghost sm" id="check-link-${i}" target="_blank" rel="noopener noreferrer" hidden>Test link</a>
+          <button class="btn ghost sm" type="button" data-move-link="${i}:up" ${i === 0 ? 'disabled' : ''}>Move up</button>
+          <button class="btn ghost sm" type="button" data-move-link="${i}:down" ${i === row.links.length - 1 ? 'disabled' : ''}>Move down</button>
+          <button class="btn ghost sm" data-del-l="${i}" type="button">Remove</button>
+        </div>`;
       wrap.appendChild(card);
+      updateDestination(i);
     });
     wrap.querySelectorAll('[data-l]').forEach(el => {
       const [field, i] = el.dataset.l.split(':');
-      el.oninput = () => { row.links[Number(i)][field] = el.value; touch({ links: row.links }); };
+      el.oninput = () => { row.links[Number(i)][field] = el.value; updateDestination(i); touch({ links: row.links }); };
+    });
+    wrap.querySelectorAll('[data-move-link]').forEach(button => {
+      button.onclick = () => {
+        const [index, direction] = button.dataset.moveLink.split(':');
+        const from = Number(index);
+        const to = from + (direction === 'up' ? -1 : 1);
+        if (to < 0 || to >= row.links.length) return;
+        [row.links[from], row.links[to]] = [row.links[to], row.links[from]];
+        drawLinks();
+        touch({ links: row.links });
+        wrap.querySelector('#destination-label-' + to).focus();
+      };
     });
     wrap.querySelectorAll('[data-del-l]').forEach(btn => {
-      btn.onclick = () => { row.links.splice(Number(btn.dataset.delL), 1); drawLinks(); touch({ links: row.links }); };
+      btn.onclick = () => {
+        const index = Number(btn.dataset.delL);
+        removed = { index, link: row.links.splice(index, 1)[0] };
+        drawLinks();
+        touch({ links: row.links });
+        $('undoLink').hidden = false;
+        $('removedLabel').textContent = (removed.link.label || 'Link') + ' removed.';
+        $('undoRemove').focus();
+      };
     });
   }
 
@@ -608,10 +701,22 @@
     $('newResultKey').value = '';
     drawResults(); drawQuestions(); touch({ quiz: row.quiz });
   };
-  $('addLink').onclick = () => {
-    (row.links ||= []).push({ label: '', url: '', note: '', emoji: '', shape: 'pill', size: 'm' });
+  $('undoRemove').onclick = () => {
+    if (!removed) return;
+    const index = Math.min(row.links.length, removed.index);
+    row.links.splice(index, 0, removed.link);
+    removed = null;
+    $('undoLink').hidden = true;
     drawLinks();
-    $('destination-label-' + (row.links.length - 1)).focus();
+    touch({ links: row.links });
+    $('destination-label-' + index).focus();
+  };
+  $('addLink').onclick = () => addLink('');
+  $('addInstagram').onclick = () => addLink('Instagram');
+  function addLink(label) {
+    row.links.push({ label, url: '', note: '', emoji: '', shape: 'pill', size: 'm' });
+    drawLinks();
+    $((label ? 'destination-url-' : 'destination-label-') + (row.links.length - 1)).focus();
     touch({ links: row.links });
   };
 
@@ -621,6 +726,16 @@
     setMode(b.dataset.mode);
     touch({ mode: row.mode, quiz: row.quiz });
   };
+
+  const sections = [...document.querySelectorAll('.studio-nav a')];
+  function markSection() {
+    for (const link of sections) {
+      if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  addEventListener('hashchange', markSection);
+  markSection();
 
   let slugTimer = null;
 
@@ -730,7 +845,16 @@
   }
 
   $('publish').onclick = async () => {
-    if (!row.published && !String(row.name || '').trim()) return alert('Put your name in first.');
+    if (!row.published && !API.allows(plan, 'page')) {
+      $('account-title').focus({ preventScroll: true });
+      $('account-settings').scrollIntoView();
+      return;
+    }
+    if (!row.published && !String(row.name || '').trim()) {
+      $('f-name').focus();
+      $('saveErr').textContent = 'Add your name before publishing.';
+      return;
+    }
     if (publishing) return;
     const goingLive = !row.published;
     publishing = true;
@@ -741,7 +865,6 @@
         return;
       }
       await save(goingLive);
-      if (goingLive) celebrate();
     } catch {
       // save() already displays the failure.
     } finally {

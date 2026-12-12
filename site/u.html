@@ -4,10 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>LinkUp</title>
+<meta name="description" content="Explore links and updates on LinkUp." />
 <meta name="theme-color" content="#111629" />
-<link rel="icon" href="favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="tokens.css?v=20261121b" />
-<link rel="stylesheet" href="linkup.css?v=20261121b" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="/tokens.css?v=20261212a" />
+<link rel="stylesheet" href="/linkup.css?v=20261212a" />
 </head>
 <body>
 
@@ -25,15 +26,21 @@
 
 <p class="missing" id="loading" role="status">Loading this page…</p>
 <main class="page" id="page" tabindex="-1"></main>
+<div class="profile-share" id="profile-share" hidden>
+  <button id="share-profile" type="button">Share page</button>
+  <span id="share-status" role="status"></span>
+</div>
 <div class="missing" id="missing" hidden>
-  <h1>Nothing here yet</h1>
-  <p>This address isn't taken, or the page behind it hasn't been published.</p>
-  <a href="/">Make one of your own</a>
+  <span class="logo-mark" aria-hidden="true"></span>
+  <h1>This page isn’t available</h1>
+  <p>Check the spelling of the link or ask the creator for their latest address.</p>
+  <a href="/build">Is this your page? Open Studio</a>
+  <a href="/" class="home-link">Visit LinkUp</a>
 </div>
 
-<script src="config.js"></script>
-<script src="api.js?v=20261121b"></script>
-<script src="linkup.js?v=20261121b"></script>
+<script src="/config.js"></script>
+<script src="/api.js?v=20261212a"></script>
+<script src="/linkup.js?v=20261212a"></script>
 <script>
   const slug = (new URLSearchParams(location.search).get('u')
              || location.pathname.replace(/^\/+|\/+$/g, '').split('/').pop() || '')
@@ -44,6 +51,11 @@
   const video   = document.getElementById('welcomeVideo');
   const cover   = document.getElementById('welcomeCover');
 
+  const share = document.getElementById('profile-share');
+  function showShare() {
+    share.hidden = false;
+  }
+
   function reveal() {
     if (welcome.classList.contains('gone')) return;
     welcome.classList.add('gone');
@@ -53,12 +65,14 @@
     video.pause();
     setTimeout(() => {
       welcome.hidden = true;
+      showShare();
       video.removeAttribute('src');
       video.load();
     }, 400);
   }
 
-  function notFound() {
+  function notFound(title = 'Page unavailable | LinkUp') {
+    document.title = title;
     document.getElementById('loading').hidden = true;
     page.hidden = true;
     document.getElementById('missing').hidden = false;
@@ -88,7 +102,7 @@
 
     let raw = null;
     try { raw = await API.publicProfile(slug); } catch {
-      notFound();
+      notFound('Could not load page | LinkUp');
       const missing = document.getElementById('missing');
       missing.querySelector('h1').textContent = 'Could not load this page';
       missing.querySelector('p').textContent = 'Check your connection and try again.';
@@ -102,7 +116,30 @@
     document.getElementById('loading').hidden = true;
     const p = toView(raw);
     document.title = p.name ? `${p.name} — LinkUp` : 'LinkUp';
+    if (p.tagline) document.querySelector('meta[name=description]').content = p.tagline;
     LinkUp.render(p);
+    document.getElementById('share-profile').onclick = async () => {
+      const status = document.getElementById('share-status');
+      const url = new URL('/' + encodeURIComponent(slug), location.origin).href;
+      status.textContent = '';
+      try {
+        if (navigator.share) await navigator.share({title: document.title, url});
+        else {
+          await navigator.clipboard.writeText(url);
+          status.textContent = 'Link copied';
+        }
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        const field = document.createElement('input');
+        field.readOnly = true;
+        field.value = url;
+        field.setAttribute('aria-label', 'Page link');
+        status.replaceChildren('Copy this link', field);
+        field.select();
+      }
+    };
+    page.append(share);
+    if (!p.welcomeVideo) showShare();
 
     page.addEventListener('click', (e) => {
       const hit = e.target.closest('.quiz-option, a.hub-item, .quiz-cta[href]');

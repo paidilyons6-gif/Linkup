@@ -34,3 +34,10 @@ test('incomplete public profiles do not inherit the marketing demo', () => {
   assert.equal(Object.keys(profile.quiz.results).length, 0);
   assert.equal(profile.links.length, 0);
 });
+test('Instagram shortcuts accept handles and reject malformed paths', () => {
+  const app = renderer();
+  assert.equal(app.safeUrl('@my.studio_1'), 'https://www.instagram.com/my.studio_1/');
+  for (const input of ['@', '@.', '@one..two', '@name/path', '@name?x', '@' + 'a'.repeat(31)]) {
+    assert.equal(app.safeUrl(input), '#');
+  }
+});

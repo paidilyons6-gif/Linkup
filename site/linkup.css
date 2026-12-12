@@ -336,3 +336,45 @@ body { overflow-wrap: anywhere; }
 [data-embed="true"] .quiz-cta { width: 100%; padding-inline: 12px; }
 [data-embed="true"] .foot { margin-top: 16px; font-size: 9px; }
 @media (prefers-reduced-motion: reduce) { .quiz-stage > .quiz-panel { animation: none; } }
+
+
+.profile-share {
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap;
+  gap: .6rem; position: relative; padding: 0 1rem 1.5rem; color: #fff;
+}
+.profile-share[hidden] { display: none; }
+.profile-share button {
+  font: inherit; min-height: 44px; padding: 0 1rem; color: #fff;
+  background: #161523; border: 1px solid #ffffff80; border-radius: 999px;
+  cursor: pointer;
+}
+.profile-share [role="status"]:not(:empty) {
+  padding: .25rem .55rem; border-radius: 8px; background: #161523;
+}
+
+.profile-head .monogram {
+  display: grid; place-items: center; color: var(--p-bg); background: var(--p-light);
+  font: 700 34px/1 var(--display); letter-spacing: -.05em;
+}
+.profile-head, .hub-list, .hub-item { max-width: 100%; min-width: 0; }
+.hub-item { text-align: left; box-shadow: 0 5px 16px #0001; }
+.hub-emoji, .hub-arrow { color: var(--p-light); }
+.hub-copy small { opacity: .86; }
+.hub-item:focus-visible, .profile-share button:focus-visible, .quiz button:focus-visible {
+  outline: 3px solid var(--p-light); outline-offset: 3px;
+}
+.profile-share { max-width: 100%; margin-top: 20px; padding: 0; }
+.profile-share button { background: #ffffff10; font-size: 13px; font-weight: 600; }
+.profile-share button:hover { background: #ffffff25; }
+.profile-share input { display: block; width: 100%; max-width: 70vw; color: #141322; padding: 8px; }
+.missing .logo-mark { width: 52px; height: 52px; font-size: 46px; }
+.missing .home-link { background: none; text-decoration: underline; margin: 0; }
+[data-embed="true"] .profile-head { margin: 4px 0 8px; }
+[data-embed="true"] .profile-head .avatar { width: 60px; height: 60px; font-size: 23px; }
+[data-embed="true"] .name { font-size: 24px; }
+[data-embed="true"] .handle { padding: 5px 10px; font-size: 9px; }
+[data-embed="true"] .tagline { margin-top: 9px; font-size: 13px; }
+[data-embed="true"] .hub-item { padding: 9px; gap: 8px; min-height: 48px; }
+[data-embed="true"] .hub-copy strong { font-size: 13px; }
+[data-embed="true"] .hub-copy small { font-size: 11px; }
+[data-embed="true"] .hub-emoji { width: 28px; height: 28px; }

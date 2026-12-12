@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#fbf7f0" />
 <meta name="robots" content="noindex" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="tokens.css?v=20261121b" />
-<link rel="stylesheet" href="site.css?v=20261121b" />
+<link rel="stylesheet" href="tokens.css?v=20261212a" />
+<link rel="stylesheet" href="site.css?v=20261212a" />
 <style>
   .auth-wrap {
     min-height: 100dvh; display: grid; align-items: center; padding: 24px;
@@ -42,6 +42,10 @@
   .password-field { display: flex; gap: 7px; align-items: stretch; }
   .password-field input { min-width: 0; }
   .password-field .btn { border-radius: 10px; }
+  .password-tip { margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .field input:focus { background: white; }
+  .policy { color: var(--muted); font-size: 12px; margin-top: 12px; text-align: center; }
+  .policy a { text-underline-offset: 3px; }
   #go { width: 100%; margin-top: 6px; }
   .swap, .forgot { font-size: 14px; color: var(--ink-soft); margin-top: 14px; }
   .swap button, .forgot {
@@ -70,10 +74,10 @@
   <div class="auth-layout">
   <div class="auth-art">
     <strong>One link for all your offers.</strong>
-    <a href="page.html?demo=1">Try the interactive demo →</a>
+    <a href="/page.html?demo=1">Try the interactive demo →</a>
   </div>
   <div class="card">
-    <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true"></span>LinkUp</a>
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>LinkUp</a>
 
     <div class="setup" id="setup" hidden>
       <strong>Not connected yet.</strong> Add your Supabase URL and anon key to
@@ -91,9 +95,10 @@
       <div class="field">
         <label for="password">Password</label>
         <div class="password-field">
-          <input id="password" type="password" autocomplete="new-password" required minlength="8" />
+          <input id="password" aria-describedby="passwordTip" type="password" autocomplete="new-password" required minlength="8" />
           <button class="btn ghost sm" id="showPassword" type="button" aria-controls="password">Show</button>
         </div>
+        <p id="passwordTip" class="password-tip">Use at least 8 characters.</p>
       </div>
       <details id="svcAsk" hidden>
         <summary>Need a website as well?</summary>
@@ -112,10 +117,11 @@
         </label>
         <p style="font-size:12px;color:var(--fog);line-height:1.45;margin-bottom:8px">
           Website builds are quoted by email — nothing charged online except LinkUp software.
-          <a href="services.html" style="color:var(--citrus)">See how it works</a>
+          <a href="/services.html" style="color:var(--citrus)">See how it works</a>
         </p>
       </details>
       <button class="btn pink" id="go" type="submit">Create account</button>
+      <p class="policy" id="policy"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a></p>
     </form>
 
     <p class="msg" id="msg" role="status"></p>
@@ -129,7 +135,7 @@
 </main>
 
 <script src="config.js"></script>
-<script src="api.js?v=20261121b"></script>
+<script src="api.js?v=20261212a"></script>
 <script>
   let mode = new URLSearchParams(location.search).get('mode') === 'signin' ? 'signin' : 'signup';
   const $ = id => document.getElementById(id);
@@ -171,6 +177,8 @@
     $('forgot').hidden = mode !== 'signin';
     $('swap').hidden = mode === 'recover';
     $('svcAsk').hidden = mode !== 'signup';
+    $('policy').hidden = mode !== 'signup';
+    $('passwordTip').hidden = mode !== 'signup';
     if (mode === 'recover') return;
     $('swap').innerHTML = mode === 'signup'
       ? 'Already have one? <button type="button" id="toggle">Sign in</button>'
@@ -224,6 +232,9 @@
     show('');
     if ($('go').disabled) return;
     $('go').disabled = true;
+    const action = $('go').textContent;
+    $('go').textContent = 'Please wait…';
+    $('form').setAttribute('aria-busy', 'true');
     $('forgot').disabled = true;
     if ($('toggle')) $('toggle').disabled = true;
     try {
@@ -251,6 +262,8 @@
     } catch (err) {
       show(err.message);
     } finally {
+      if ($('go').textContent === 'Please wait…') $('go').textContent = action;
+      $('form').removeAttribute('aria-busy');
       $('go').disabled = false;
       $('forgot').disabled = false;
       if ($('toggle')) $('toggle').disabled = false;

@@ -7,8 +7,8 @@
 <meta name="description" content="Sales pages and full websites for coaches and creators. We design, build and host it — wired to your LinkUp quiz. You just add your content." />
 <meta name="theme-color" content="#fbf7f0" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="tokens.css?v=20261121b" />
-<link rel="stylesheet" href="site.css?v=20261121b" />
+<link rel="stylesheet" href="tokens.css?v=20261212a" />
+<link rel="stylesheet" href="site.css?v=20261212a" />
 <style>
   .svc-hero { background: radial-gradient(ellipse at 92% 100%, #f0d9d7, transparent 67%); padding: clamp(56px, 10vw, 120px) 0 clamp(48px, 7vw, 80px); border-bottom: 1px solid var(--line); }
   .svc-hero .wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: end; }
@@ -164,6 +164,7 @@
 </head>
 <body>
 
+<a class="skip-content" href="#main-content">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap nav-in">
     <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>LinkUp</a>
@@ -171,7 +172,7 @@
       <a class="link" href="#offer">What you get</a>
       <a class="link" href="#examples">Examples</a>
       <a class="link" href="#pricing">Pricing</a>
-      <a class="link" href="account.html?mode=signin">Sign in</a>
+      <a class="link" href="/account.html?mode=signin">Sign in</a>
     </nav>
     <a class="btn pink sm nav-cta" href="#intake">Start a project</a>
     <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
@@ -180,7 +181,7 @@
   </div>
 </header>
 
-<main>
+<main id="main-content">
   <section class="svc-hero">
     <div class="wrap">
       <div>
@@ -201,7 +202,7 @@
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">What you get</span>
-        <h2>Two ways to <em>finish the sale.</em></h2>
+        <h2>One page or <em>a full site?</em></h2>
       </div>
       <div class="offers">
         <article class="offer reveal">
@@ -269,7 +270,7 @@
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">Sample designs</span>
-        <h2>A taste of the <em>finish.</em></h2>
+        <h2>Find <em>your style.</em></h2>
         <p>Three concept designs showing the range we build — from soft and personal to bold and high-energy. Yours is designed from scratch around your brand.</p>
       </div>
 
@@ -331,19 +332,19 @@
       <div class="section-head">
         <span class="kicker">Pricing</span>
         <h2>One setup fee. <em>Simple monthly care.</em></h2>
-        <p>Quoted and invoiced by email — there’s no online checkout for builds.</p>
+        <p>Starting prices cover one sales page or a site of up to five pages, using your supplied copy and images, with one revision round. Larger builds are quoted separately. Quoted and invoiced by email — there’s no online checkout for builds.</p>
       </div>
       <div class="price-grid">
         <article class="pcard featured reveal">
           <h3>Sales page</h3>
-          <div class="amt">€1,490 <span>one-time setup</span></div>
-          <p class="care">then <strong>€79/month</strong> for hosting, security, backups and small edits</p>
+          <div class="amt">From €499 <span>one-time setup</span></div>
+          <p class="care">then <strong>€39/month</strong> for managed hosting, security, backups and small edits</p>
           <a class="btn pink" href="#intake" data-pkg="sales">Request a sales page <span class="arrow" aria-hidden="true">→</span></a>
         </article>
         <article class="pcard reveal">
           <h3>Site + domain</h3>
-          <div class="amt">€2,900 <span>one-time setup</span></div>
-          <p class="care">then <strong>€129/month</strong> for the site, your domain and ongoing upkeep</p>
+          <div class="amt">From €1,190 <span>one-time setup</span></div>
+          <p class="care">then <strong>€69/month</strong> for managed hosting, standard domain renewal and small edits</p>
           <a class="btn ghost" href="#intake" data-pkg="site">Request a full site <span class="arrow" aria-hidden="true">→</span></a>
         </article>
       </div>
@@ -398,6 +399,7 @@
           <summary>Copy the request to email it yourself</summary>
           <label for="requestText">Your website request</label>
           <textarea id="requestText" rows="6" readonly></textarea>
+          <button type="button" class="btn ghost sm" id="copyRequest">Copy request</button>
           <p>Email it to <a href="mailto:paidilyons6@gmail.com">paidilyons6@gmail.com</a>.</p>
         </details>
       </form>
@@ -408,13 +410,13 @@
 <footer class="foot">
   <div class="wrap nav-in">
     <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>LinkUp</a>
-    <a href="terms.html">Terms</a>
-    <a href="privacy.html">Privacy</a>
+    <a href="/terms.html">Terms</a>
+    <a href="/privacy.html">Privacy</a>
     <a href="mailto:paidilyons6@gmail.com">paidilyons6@gmail.com</a>
   </div>
 </footer>
 
-<script src="site.js?v=20261121b"></script>
+<script src="site.js?v=20261212a"></script>
 <script>
   const params = new URLSearchParams(location.search);
   const pkgSelect = document.getElementById('package');
@@ -428,6 +430,19 @@
     }
   } catch {}
   document.querySelectorAll('[data-pkg]').forEach(a => a.addEventListener('click', () => { pkgSelect.value = a.dataset.pkg; }));
+
+  document.getElementById('copyRequest').onclick = async () => {
+    const field = document.getElementById('requestText');
+    const status = document.getElementById('ok');
+    try {
+      await navigator.clipboard.writeText(field.value);
+      status.textContent = 'Copied. Paste your request into an email and send it to us.';
+    } catch {
+      field.focus();
+      field.select();
+      status.textContent = 'Your request is selected. Copy it into an email to send it.';
+    }
+  };
 
   document.getElementById('form').onsubmit = (e) => {
     e.preventDefault();

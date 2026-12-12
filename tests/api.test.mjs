@@ -36,3 +36,13 @@ test('oversized or unsupported uploads never hit storage', async () => {
   await assert.rejects(app.upload({ size: 5, type: 'text/html' }, 'avatar'), /Choose a/);
   assert.equal(calls, 0);
 });
+test('plans respect the publication grace period and open-ended access', async () => {
+  for (const [status, days, expected] of [
+    ['active', null, 'basic'], ['trialing', 1, 'basic'], ['past_due', -2, 'basic'],
+    ['active', -4, 'none'], ['inactive', null, 'none'],
+  ]) {
+    const current_period_end = days == null ? null : new Date(Date.now() + days * 86400000).toISOString();
+    const app = api(async () => Response.json([{ plan: 'basic', status, current_period_end }]));
+    assert.equal((await app.myPlan()).plan, expected);
+  }
+});

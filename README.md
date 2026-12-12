@@ -30,3 +30,9 @@ The local site opens at http://localhost:4173. `/page.html?demo=1` shows the mar
 Netlify publishes only `site/`. That directory contains `_redirects` and `_headers`, so it also works as a manual deploy. Download the `LinkUp-Netlify` artifact from a passing GitHub Actions push run, unzip it and upload the folder containing `index.html` to the existing Netlify project. The archived original export is retained for reference.
 
 The hosted Supabase project is configured in `site/config.js` using its public URL and anon key. `supabase/functions/` contains the Edge Function source and `supabase/migrations/` contains schema updates for the existing backend. See [setup.md](setup.md), [PRODUCTION.md](PRODUCTION.md) and [the backend contract](docs/backend-contract.md).
+
+## Publishing checks
+
+Studio checks the saved profile against the anonymous public page response on load, publication and address changes. Share controls appear after the returned profile ID and address match. **Offline** means the page is unavailable or the plan is ineligible. **Unverified** means the check failed. Use **Check again** after a connection problem. The database enforces plan access.
+
+Creators can add multiple Instagram accounts in Destinations using a full profile URL or an @handle. A custom label or note distinguishes accounts. Reordering and undoing the last removal both use the normal autosave queue.

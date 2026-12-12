@@ -254,7 +254,8 @@ test('creators can build a draft quiz before subscribing', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Question 1 prompt' }).fill('What are you working towards?');
   await expect(page.getByText('Choose a destination for every answer', { exact: false })).toBeVisible();
   await expect(page.locator('#saved')).toHaveText('Saved');
-  await expect(page.getByRole('button', { name: 'Pick a plan to publish' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Pick a plan to publish' }).click();
+  await expect(page.locator('#account-title')).toBeFocused();
 });
 
 test('services preselect the requested package and provide an email draft fallback', async ({ page }) => {
@@ -296,4 +297,77 @@ test('signup can carry an optional website inquiry to the services page', async 
   await expect(page.getByRole('combobox')).toHaveValue('site');
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('creator@example.com');
   await expect(page.getByLabel('My own custom domain')).toBeChecked();
+});
+
+test('Studio checks visitor access before sharing a saved publication', async ({ page }) => {
+  await editor(page, false, profile, 'basic');
+  let visitor = null;
+  await page.route('**/rpc/public_profile', route => {
+    expect(route.request().postDataJSON().p_slug).toBe('creator');
+    expect(route.request().headers().authorization).not.toContain('test-access');
+    return visitor === 'error' ? route.abort() : route.fulfill({ json: visitor });
+  });
+  await page.locator('#publish').click();
+  await expect(page.locator('#pageStatus')).toHaveText('Offline');
+  await expect(page.locator('#copyLink')).toBeHidden();
+  visitor = 'error';
+  await page.locator('#recheck').click();
+  await expect(page.locator('#pageStatus')).toHaveText('Unverified');
+  await expect(page.locator('#viewLive')).toBeHidden();
+  visitor = { ...profile, id: 'another-id' };
+  await page.locator('#recheck').click();
+  await expect(page.locator('#pageStatus')).toHaveText('Offline');
+  visitor = profile;
+  await page.locator('#recheck').click();
+  await expect(page.locator('#pageStatus')).toHaveText('Live');
+  await expect(page.locator('#copyLink')).toBeVisible();
+  await page.locator('#publish').click();
+  await expect(page.locator('#pageStatus')).toHaveText('Draft');
+  await expect(page.locator('#viewLive')).toBeHidden();
+});
+
+test('Instagram handles stay distinct after reordering, undo and a page reload', async ({ page }) => {
+  await editor(page, false, { ...profile, links: [] }, 'basic');
+  const cards = page.locator('.hub-card');
+  for (const handle of ['@studio_1', '@studio_2']) {
+    await page.locator('#addInstagram').click();
+    await cards.last().getByLabel('URL').fill(handle);
+    await expect(cards.last().getByRole('link')).toHaveAttribute('href', 'https://www.instagram.com/' + handle.slice(1) + '/');
+  }
+  await cards.last().getByText('Move up').click();
+  await cards.first().getByText('Remove').click();
+  await page.locator('#undoRemove').click();
+  await page.locator('#publish').click();
+  await expect(page.locator('#pageStatus')).toHaveText('Live');
+  await page.reload();
+  await expect(cards.first().getByLabel('URL')).toHaveValue('@studio_2');
+  await page.goto('/creator/');
+  await expect(page.locator('.hub-item small')).toHaveText(['@studio_2', '@studio_1']);
+  await expect(page.locator('.hub-item').first()).toHaveAttribute('href', 'https://www.instagram.com/studio_2/');
+  await expect(page.locator('#share-profile')).toBeVisible();
+});
+
+test('draft page offers a route back to Studio without exposing profile data', async ({ page }) => {
+  await page.route('**/rpc/public_profile', route => route.fulfill({ json: null }));
+  await page.goto('/private-draft/');
+  await expect(page.locator('#missing')).toBeVisible();
+  await expect(page.getByRole('link', {name: /Open Studio/})).toHaveAttribute('href','/build');
+  await expect(page.locator('#page')).toBeHidden();
+  await expect(page.locator('#share-profile')).toBeHidden();
+});
+
+test('homepage demo picker and plan suggestions stay in sync', async ({ page }) => {
+  await page.goto('/');
+  for (const [mode, title] of [['hub', 'Maya Chen'], ['race', 'Apex Racing'], ['quiz', 'Find your next step']]) {
+    const button = page.locator('button[data-demo="' + mode + '"]');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.frameLocator('#showcase-frame').locator('h1')).toHaveText(title);
+    await expect(page.locator('#showcase-link')).toHaveAttribute('href', new RegExp('mode=' + mode));
+  }
+  for (const [name, plan] of [['Share links', 'Launch'], ['Match visitors to offers', 'Guide'], ['Collect emails', 'Scale']]) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.locator('.recommended h3')).toHaveText(plan);
+    await expect(page.locator('#plan-answer')).toContainText(plan);
+  }
 });

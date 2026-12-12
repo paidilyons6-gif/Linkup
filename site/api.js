@@ -148,7 +148,10 @@ const API = (() => {
     const s = rows?.[0];
     if (!s) return { plan: 'none', status: 'inactive' };
     const live = ['active', 'trialing', 'past_due'].includes(s.status);
-    return { ...s, plan: live ? s.plan : 'none' };
+    // Match effective_plan in production, including the three-day grace period.
+    const withinPeriod = s.current_period_end == null ||
+      Date.parse(s.current_period_end) > Date.now() - 3 * 86400000;
+    return { ...s, plan: live && withinPeriod ? s.plan : 'none' };
   }
 
   const allows = (plan, feature) => ({
@@ -196,7 +199,10 @@ const API = (() => {
   const deleteAccount = () => rpc('delete_me');
 
   const slugFree     = (slug) => rpc('slug_available', { p_slug: slug });
-  const publicProfile = (slug) => rpc('public_profile', { p_slug: slug }, true);
+  const publicProfile = (slug) => rest('rpc/public_profile', {
+    method: 'POST', body: JSON.stringify({ p_slug: slug }),
+    signal: globalThis.AbortSignal?.timeout?.(12000),
+  }, true);
 
   // ── Files ─────────────────────────────────────────────────────────────
   /* Straight to Supabase Storage. The bucket caps the size and the mime types,

@@ -28,7 +28,7 @@ const LinkUp = (() => {
     quiz: {
       enabled: true,
       introTitle: 'Find your next step',
-      introSub: 'Sixty seconds. Honest answers. The programme that fits you — not a wall of links.',
+      introSub: 'Answer a few questions to find a training plan that fits your life.',
       introCta: 'Start',
       questions: [
         {
@@ -177,6 +177,9 @@ const LinkUp = (() => {
   function safeUrl(url) {
     const u = String(url ?? '').trim();
     if (!u || u === '#') return '#';
+    if (/^@[a-z0-9_](?:[a-z0-9_.]{0,28}[a-z0-9_])?$/i.test(u) && !u.includes('..')) {
+      return 'https://www.instagram.com/' + u.slice(1) + '/';
+    }
     if (/[\u0000-\u001f\u007f]/.test(u)) return '#';
     if (/^(https?:\/\/|mailto:|tel:)/i.test(u)) {
       try { return ['http:', 'https:', 'mailto:', 'tel:'].includes(new URL(u).protocol) ? u : '#'; }
@@ -215,6 +218,23 @@ const LinkUp = (() => {
 
   const emojiSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
+  const icons = {
+    instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/>',
+    youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>',
+    email: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/>',
+    phone: '<path d="M5 3h4l1 5-2 2c1 3 3 5 6 6l2-2 5 1v4q0 2-2 2C10 21 3 14 3 5q0-2 2-2Z"/>',
+    web: '<path d="m9 15 6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2"/>',
+  };
+  function destinationIcon(url) {
+    let host = '';
+    try { host = new URL(url).hostname; } catch {}
+    const type = /(^|\.)instagram\.com$/.test(host) ? 'instagram'
+      : /(^|\.)(youtube\.com|youtu\.be)$/.test(host) ? 'youtube'
+      : /^mailto:/i.test(url) ? 'email' : /^tel:/i.test(url) ? 'phone' : 'web';
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[type]}</svg>`;
+  }
+
   function hubHtml(p) {
     const links = (p.links || []).map((link, i) => ({ link, i })).filter(({ link }) => link.label);
     if (!links.length) {
@@ -222,17 +242,19 @@ const LinkUp = (() => {
     }
     return `<nav class="hub-list" aria-label="Destinations">${links.map(({ link: l, i }, order) => {
       const url = safeUrl(l.url);
+      const account = url.match(/^https?:\/\/(?:www\.)?instagram\.com\/([a-z0-9_.]+)\/?(?:[?#].*)?$/i);
+      const note = l.note || (account && String(l.label).trim().toLowerCase() === 'instagram' ? '@' + account[1] : '');
       const emoji = String(l.emoji || '');
       const firstEmoji = emojiSegmenter?.segment(emoji)[Symbol.iterator]().next().value?.segment ?? [...emoji][0] ?? '';
       const active = url !== '#';
       const tag = active ? 'a' : 'span';
       return `<${tag} class="hub-item rise" style="--rise:${Math.min(order, 6) * 45}ms"
         ${active ? `href="${esc(url)}" target="_blank" rel="noopener noreferrer"` : ''}
-        data-i="${i}" data-label="${esc(l.label)}">
-        <span class="hub-emoji" aria-hidden="true">${firstEmoji ? esc(firstEmoji) : '→'}</span>
+        data-i="${i}" data-label="${esc(account && note ? l.label + ' ' + note : l.label)}">
+        <span class="hub-emoji" aria-hidden="true">${firstEmoji ? esc(firstEmoji) : destinationIcon(url)}</span>
         <span class="hub-copy"><strong>${esc(l.label)}</strong>
-        ${l.note ? `<small>${esc(l.note)}</small>` : ''}</span>
-        ${active ? '<span class="hub-arrow" aria-hidden="true">→</span>' : ''}
+        ${note ? `<small>${esc(note)}</small>` : ''}</span>
+        ${active ? '<svg class="hub-arrow" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg>' : ''}
       </${tag}>`;
     }).join('')}</nav>`;
   }
@@ -416,7 +438,8 @@ const LinkUp = (() => {
     if (!quizMode) {
       page.innerHTML = `
         <header class="profile-head rise">
-          ${p.avatar ? `<img class="avatar" src="${esc(p.avatar)}" alt="" />` : ''}
+          ${p.avatar ? `<img class="avatar" src="${esc(p.avatar)}" alt="" />` :
+            p.name ? `<div class="avatar monogram" aria-hidden="true">${esc(String(p.name).trim().split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase())}</div>` : ''}
           <h1 class="name">${esc(p.name)}</h1>
           ${p.handle ? `<div class="handle">${esc(p.handle)}</div>` : ''}
           ${p.tagline ? `<p class="tagline">${esc(p.tagline)}</p>` : ''}
